@@ -73,7 +73,11 @@ const draw = (ctx, drawingUtils, mode, results) => {
   if (mode === "object") {
     for (const detection of results.detections ?? []) {
       if (detection.boundingBox) {
-        drawingUtils.drawBoundingBox(detection.boundingBox, { color: "#FF0000", lineWidth: 4 });
+        drawingUtils.drawBoundingBox(detection.boundingBox, {
+          color: "#FF0000",
+          fillColor: "rgba(255, 0, 0, 0.15)",
+          lineWidth: 4,
+        });
         const category = detection.categories?.[0];
         if (category?.categoryName) {
           ctx.font = "16px sans-serif";
