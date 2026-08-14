@@ -125,6 +125,24 @@ describe('MediaPipeDemo', () => {
     expect(await screen.findByText(/detections/)).toBeInTheDocument()
   })
 
+  it('minimizes and re-expands the detection results', async () => {
+    const user = userEvent.setup()
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('camera-video')
+    expect(await screen.findByText(/detections/)).toBeInTheDocument()
+
+    const minimize = screen.getByRole('button', { name: 'Minimize' })
+    await user.click(minimize)
+
+    expect(screen.queryByText(/detections/)).not.toBeInTheDocument()
+
+    const expand = screen.getByRole('button', { name: 'Expand' })
+    await user.click(expand)
+
+    expect(await screen.findByText(/detections/)).toBeInTheDocument()
+  })
+
   it('draws face landmarks on the overlay in face mode', async () => {
     render(<MediaPipeDemo />)
 

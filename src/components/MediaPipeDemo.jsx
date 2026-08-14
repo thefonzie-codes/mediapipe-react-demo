@@ -104,6 +104,7 @@ export const MediaPipeDemo = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [isResultsOpen, setIsResultsOpen] = useState(true);
 
   const videoRef = useRef(null);
   const detectorRef = useRef(null);
@@ -173,55 +174,123 @@ export const MediaPipeDemo = () => {
   }, []);
 
   return (
-    <div style={{ minHeight: "100vh", fontFamily: "sans-serif", padding: "20px" }}>
+    <div style={{ minHeight: "100vh", fontFamily: "sans-serif", padding: "20px", boxSizing: "border-box" }}>
       <h1 style={{ textAlign: "center", marginBottom: "20px" }}>
         MediaPipe React Demo
       </h1>
 
-      <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginBottom: "20px", flexWrap: "wrap" }}>
-        {MODES.map((m) => (
-          <button
-            key={m.key}
-            onClick={() => setMode(m.key)}
+      <div style={{ display: "flex", gap: "24px", alignItems: "flex-start", flexWrap: "wrap" }}>
+        <aside style={{ flex: "0 0 280px", display: "flex", flexDirection: "column", gap: "16px" }}>
+          <div
             style={{
-              padding: "8px 16px",
-              border: "1px solid " + (mode === m.key ? "#1890ff" : "#d9d9d9"),
-              borderRadius: "4px",
-              background: mode === m.key ? "#1890ff" : "#fff",
-              color: mode === m.key ? "#fff" : "#1890ff",
-              cursor: "pointer",
-              fontSize: "14px",
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+              padding: "16px",
+              border: "1px solid #d9d9d9",
+              borderRadius: "8px",
+              background: "#fafafa",
             }}
           >
-            {m.label}
-          </button>
-        ))}
+            <strong style={{ marginBottom: "4px" }}>Detection Mode</strong>
+            {MODES.map((m) => (
+              <button
+                key={m.key}
+                onClick={() => setMode(m.key)}
+                style={{
+                  padding: "10px 14px",
+                  border: "1px solid " + (mode === m.key ? "#1890ff" : "#d9d9d9"),
+                  borderRadius: "6px",
+                  background: mode === m.key ? "#1890ff" : "#fff",
+                  color: mode === m.key ? "#fff" : "#1890ff",
+                  cursor: "pointer",
+                  fontSize: "14px",
+                  textAlign: "left",
+                }}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <SettingsPanel
+            mode={activeConfig}
+            settings={settings[mode]}
+            onSettingsChange={(next) =>
+              setSettings((prev) => ({ ...prev, [mode]: next }))
+            }
+          />
+        </aside>
+
+        <main style={{ flex: "1 1 480px", minWidth: "300px", display: "flex", flexDirection: "column", gap: "16px" }}>
+          {isLoading && <p style={{ textAlign: "center", color: "#888" }}>Loading models...</p>}
+
+          {resolver && (
+            <div style={{ position: "relative", width: "100%", maxWidth: "640px", margin: "0 auto" }}>
+              <CameraFeed ref={videoRef} onFrame={handleFrame} />
+              <OverlayCanvas videoRef={videoRef} mode={mode} results={results} />
+            </div>
+          )}
+
+          {results && (
+            <div
+              style={{
+                maxWidth: "640px",
+                width: "100%",
+                margin: "0 auto",
+                border: "1px solid #d9d9d9",
+                borderRadius: "8px",
+                background: "#fafafa",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "10px 16px",
+                }}
+              >
+                <strong>Detection Results</strong>
+                <button
+                  onClick={() => setIsResultsOpen((open) => !open)}
+                  aria-expanded={isResultsOpen}
+                  aria-label={isResultsOpen ? "Minimize" : "Expand"}
+                  style={{
+                    padding: "4px 12px",
+                    border: "1px solid #d9d9d9",
+                    borderRadius: "4px",
+                    background: "#fff",
+                    color: "#1890ff",
+                    cursor: "pointer",
+                    fontSize: "16px",
+                    lineHeight: 1,
+                  }}
+                >
+                  {isResultsOpen ? "\u2303" : "\u2304"}
+                </button>
+              </div>
+              {isResultsOpen && (
+                <pre
+                  style={{
+                    fontSize: "12px",
+                    color: "#555",
+                    maxHeight: "300px",
+                    overflow: "auto",
+                    margin: 0,
+                    padding: "12px 16px",
+                    borderTop: "1px solid #e8e8e8",
+                    textAlign: "left",
+                  }}
+                >
+                  {JSON.stringify(results, null, 2)}
+                </pre>
+              )}
+            </div>
+          )}
+        </main>
       </div>
-
-      <SettingsPanel
-        mode={activeConfig}
-        settings={settings[mode]}
-        onSettingsChange={(next) =>
-          setSettings((prev) => ({ ...prev, [mode]: next }))
-        }
-      />
-
-      {isLoading && <p style={{ textAlign: "center", color: "#888" }}>Loading models...</p>}
-
-      {resolver && (
-        <div style={{ position: "relative", width: "100%", maxWidth: "640px", margin: "0 auto" }}>
-          <CameraFeed ref={videoRef} onFrame={handleFrame} />
-          <OverlayCanvas videoRef={videoRef} mode={mode} results={results} />
-        </div>
-      )}
-
-      {results && (
-        <div style={{ marginTop: "20px", textAlign: "center" }}>
-          <pre style={{ fontSize: "12px", color: "#555", maxHeight: "400px", overflow: "auto" }}>
-            {JSON.stringify(results, null, 2)}
-          </pre>
-        </div>
-      )}
     </div>
   );
 };
