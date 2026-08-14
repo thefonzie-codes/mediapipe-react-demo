@@ -24,6 +24,7 @@ const MODES = [
         runningMode: "VIDEO",
         numFaces: 1,
       }),
+    detect: (detector, video, ts) => detector.detectForVideo(video, ts),
   },
   {
     key: "object",
@@ -36,6 +37,7 @@ const MODES = [
         runningMode: "VIDEO",
         maxResults: 3,
       }),
+    detect: (detector, video, ts) => detector.detectForVideo(video, ts),
   },
   {
     key: "pose",
@@ -48,6 +50,7 @@ const MODES = [
         runningMode: "VIDEO",
         numPoses: 1,
       }),
+    detect: (detector, video, ts) => detector.detectForVideo(video, ts),
   },
   {
     key: "gesture",
@@ -60,6 +63,7 @@ const MODES = [
         runningMode: "VIDEO",
         numHands: 1,
       }),
+    detect: (detector, video, ts) => detector.recognizeForVideo(video, ts),
   },
 ];
 
@@ -107,7 +111,7 @@ export const MediaPipeDemo = () => {
           detector.close();
           return;
         }
-        detectorRef.current = detector;
+        detectorRef.current = { detector, detect: config.detect };
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -117,20 +121,20 @@ export const MediaPipeDemo = () => {
 
     return () => {
       cancelled = true;
-      detectorRef.current?.close();
+      detectorRef.current?.detector?.close();
       detectorRef.current = null;
     };
   }, [mode, resolver]);
 
   const handleFrame = useCallback((video) => {
-    const detector = detectorRef.current;
+    const { detector, detect } = detectorRef.current ?? {};
     if (!detector || !video || video.readyState < 2) return;
 
     const ts = performance.now();
     if (ts - lastTsRef.current < 1000 / 30) return;
     lastTsRef.current = ts;
 
-    setResults(detector.detectForVideo(video, ts));
+    setResults(detect(detector, video, ts));
   }, []);
 
   return (

@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaPipeDemo } from './MediaPipeDemo.jsx'
 
 const drawingUtilsInstances = vi.hoisted(() => [])
+const detectorInstances = vi.hoisted(() => [])
 
 vi.mock('@mediapipe/tasks-vision', () => {
-  const makeFakeDetector = () => ({
-    detectForVideo: vi.fn().mockReturnValue({
+  const makeFakeDetector = () => {
+    const result = {
       faceLandmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
       landmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
       detections: [
@@ -18,9 +19,15 @@ vi.mock('@mediapipe/tasks-vision', () => {
         },
       ],
       gestures: [[{ categoryName: 'Thumb_Up', score: 0.9 }]],
-    }),
-    close: vi.fn(),
-  })
+    }
+    const detector = {
+      detectForVideo: vi.fn().mockReturnValue(result),
+      recognizeForVideo: vi.fn().mockReturnValue(result),
+      close: vi.fn(),
+    }
+    detectorInstances.push(detector)
+    return detector
+  }
 
   class DrawingUtils {
     constructor(ctx) {
@@ -38,7 +45,7 @@ vi.mock('@mediapipe/tasks-vision', () => {
       forVisionTasks: vi.fn().mockResolvedValue({ wasmFileset: true }),
     },
     FaceLandmarker: Object.assign(
-      { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+      { createFromOptions: vi.fn(() => Promise.resolve(makeFakeDetector())) },
       {
         FACE_LANDMARKS_TESSELATION: [],
         FACE_LANDMARKS_RIGHT_EYE: [],
@@ -47,14 +54,14 @@ vi.mock('@mediapipe/tasks-vision', () => {
         FACE_LANDMARKS_LIPS: [],
       }
     ),
-    ObjectDetector: { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+    ObjectDetector: { createFromOptions: vi.fn(() => Promise.resolve(makeFakeDetector())) },
     PoseLandmarker: Object.assign(
-      { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+      { createFromOptions: vi.fn(() => Promise.resolve(makeFakeDetector())) },
       { POSE_CONNECTIONS: [] }
     ),
-    GestureRecognizer: { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+    GestureRecognizer: { createFromOptions: vi.fn(() => Promise.resolve(makeFakeDetector())) },
     HandLandmarker: Object.assign(
-      { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+      { createFromOptions: vi.fn(() => Promise.resolve(makeFakeDetector())) },
       { HAND_CONNECTIONS: [] }
     ),
   }
@@ -76,6 +83,7 @@ describe('MediaPipeDemo', () => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
     drawingUtilsInstances.length = 0
+    detectorInstances.length = 0
   })
 
   it('renders the heading and all four mode buttons', () => {
@@ -134,13 +142,19 @@ describe('MediaPipeDemo', () => {
     expect(drawing.drawLandmarks).toHaveBeenCalled()
   })
 
-  it('draws the gesture label and hand connections in gesture mode', async () => {
+  it('runs gesture mode with recognizeForVideo and draws the hand/gesture overlay', async () => {
     const user = userEvent.setup()
     render(<MediaPipeDemo />)
 
     await screen.findByTestId('overlay-canvas')
 
     await user.click(screen.getByRole('button', { name: 'Gesture Detection' }))
+
+    const gestureDetector = detectorInstances.at(-1)
+    await waitFor(() => {
+      expect(gestureDetector.recognizeForVideo).toHaveBeenCalled()
+    })
+    expect(gestureDetector.detectForVideo).not.toHaveBeenCalled()
 
     await waitFor(() => {
       expect(lastDrawingUtils()?.drawConnectors).toHaveBeenCalled()
