@@ -3,31 +3,79 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MediaPipeDemo } from './MediaPipeDemo.jsx'
 
+const drawingUtilsInstances = vi.hoisted(() => [])
+
 vi.mock('@mediapipe/tasks-vision', () => {
   const makeFakeDetector = () => ({
-    detectForVideo: vi.fn().mockReturnValue({ detections: [{ categories: [] }] }),
+    detectForVideo: vi.fn().mockReturnValue({
+      faceLandmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
+      landmarks: [[{ x: 0.5, y: 0.5, z: 0 }]],
+      detections: [
+        {
+          categories: [{ categoryName: 'cat', score: 0.9 }],
+          boundingBox: { originX: 10, originY: 20, width: 50, height: 60 },
+          keypoints: [],
+        },
+      ],
+      gestures: [[{ categoryName: 'Thumb_Up', score: 0.9 }]],
+    }),
     close: vi.fn(),
   })
 
+  class DrawingUtils {
+    constructor(ctx) {
+      this.ctx = ctx
+      this.drawLandmarks = vi.fn()
+      this.drawConnectors = vi.fn()
+      this.drawBoundingBox = vi.fn()
+      drawingUtilsInstances.push(this)
+    }
+  }
+
   return {
+    DrawingUtils,
     FilesetResolver: {
       forVisionTasks: vi.fn().mockResolvedValue({ wasmFileset: true }),
     },
-    FaceLandmarker: { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+    FaceLandmarker: Object.assign(
+      { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+      {
+        FACE_LANDMARKS_TESSELATION: [],
+        FACE_LANDMARKS_RIGHT_EYE: [],
+        FACE_LANDMARKS_LEFT_EYE: [],
+        FACE_LANDMARKS_FACE_OVAL: [],
+        FACE_LANDMARKS_LIPS: [],
+      }
+    ),
     ObjectDetector: { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
-    PoseLandmarker: { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+    PoseLandmarker: Object.assign(
+      { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+      { POSE_CONNECTIONS: [] }
+    ),
     GestureRecognizer: { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+    HandLandmarker: Object.assign(
+      { createFromOptions: vi.fn().mockResolvedValue(makeFakeDetector()) },
+      { HAND_CONNECTIONS: [] }
+    ),
   }
 })
+
+const lastDrawingUtils = () => drawingUtilsInstances.at(-1)
 
 describe('MediaPipeDemo', () => {
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(2)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      canvas: { width: 0, height: 0 },
+      clearRect: vi.fn(),
+      fillText: vi.fn(),
+    })
   })
 
   afterEach(() => {
     vi.restoreAllMocks()
     vi.clearAllMocks()
+    drawingUtilsInstances.length = 0
   })
 
   it('renders the heading and all four mode buttons', () => {
@@ -53,12 +101,51 @@ describe('MediaPipeDemo', () => {
     })
   })
 
+  it('renders the overlay canvas on top of the camera feed', async () => {
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('camera-video')
+    expect(await screen.findByTestId('overlay-canvas')).toBeInTheDocument()
+  })
+
   it('displays detection results once frames are processed', async () => {
     render(<MediaPipeDemo />)
 
     await screen.findByTestId('camera-video')
 
     expect(await screen.findByText(/detections/)).toBeInTheDocument()
+  })
+
+  it('draws face landmarks on the overlay in face mode', async () => {
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('overlay-canvas')
+
+    await waitFor(() => {
+      expect(lastDrawingUtils()?.drawConnectors).toHaveBeenCalled()
+    })
+
+    const drawing = lastDrawingUtils()
+    expect(drawing.drawConnectors).toHaveBeenCalledWith(
+      [{ x: 0.5, y: 0.5, z: 0 }],
+      [],
+      { color: '#C0C0C070', lineWidth: 1 }
+    )
+    expect(drawing.drawLandmarks).toHaveBeenCalled()
+  })
+
+  it('draws the gesture label and hand connections in gesture mode', async () => {
+    const user = userEvent.setup()
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('overlay-canvas')
+
+    await user.click(screen.getByRole('button', { name: 'Gesture Detection' }))
+
+    await waitFor(() => {
+      expect(lastDrawingUtils()?.drawConnectors).toHaveBeenCalled()
+    })
+    expect(lastDrawingUtils().ctx.fillText).toHaveBeenCalledWith(expect.stringContaining('Thumb_Up'), 10, 24)
   })
 
   it('switches detection mode when a button is clicked', async () => {

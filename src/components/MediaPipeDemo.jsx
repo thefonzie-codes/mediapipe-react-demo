@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraFeed } from "./CameraFeed";
+import { OverlayCanvas } from "./OverlayCanvas";
 import {
   FilesetResolver,
   FaceLandmarker,
@@ -99,6 +100,7 @@ export const MediaPipeDemo = () => {
 
     const setup = async () => {
       setIsLoading(true);
+      setResults(null);
       try {
         const detector = await config.create(resolver);
         if (cancelled) {
@@ -162,6 +164,7 @@ export const MediaPipeDemo = () => {
       {resolver && (
         <div style={{ position: "relative", width: "100%", maxWidth: "640px", margin: "0 auto" }}>
           <CameraFeed ref={videoRef} onFrame={handleFrame} />
+          <OverlayCanvas videoRef={videoRef} mode={mode} results={results} />
         </div>
       )}
 
