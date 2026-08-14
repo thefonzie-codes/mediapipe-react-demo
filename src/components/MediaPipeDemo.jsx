@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraFeed } from "./CameraFeed";
 import { OverlayCanvas } from "./OverlayCanvas";
+import { SettingsPanel } from "./SettingsPanel";
 import {
   FilesetResolver,
   FaceLandmarker,
@@ -12,56 +13,86 @@ import {
 const WASM_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
 const MODEL_BASE = "https://storage.googleapis.com/mediapipe-models";
 
+const DEFAULT_SETTINGS = {
+  face: { confidence: 0.5, count: 1 },
+  object: { confidence: 0.5, count: 3 },
+  pose: { confidence: 0.5, count: 1 },
+  gesture: { confidence: 0.5, count: 1 },
+};
+
 const MODES = [
   {
     key: "face",
     label: "Facial Recognition",
-    create: (resolver) =>
+    confidenceLabel: "Face detection confidence",
+    countLabel: "Max faces",
+    countMax: 5,
+    create: (resolver, { confidence, count }) =>
       FaceLandmarker.createFromOptions(resolver, {
         baseOptions: {
           modelAssetPath: `${MODEL_BASE}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`,
         },
         runningMode: "VIDEO",
-        numFaces: 1,
+        numFaces: count,
+        minFaceDetectionConfidence: confidence,
+        minFacePresenceConfidence: confidence,
+        minTrackingConfidence: confidence,
       }),
     detect: (detector, video, ts) => detector.detectForVideo(video, ts),
   },
   {
     key: "object",
     label: "Object Detection",
-    create: (resolver) =>
+    confidenceLabel: "Object confidence",
+    countLabel: "Max objects",
+    countMax: 10,
+    create: (resolver, { confidence, count }) =>
       ObjectDetector.createFromOptions(resolver, {
         baseOptions: {
           modelAssetPath: `${MODEL_BASE}/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite`,
         },
         runningMode: "VIDEO",
-        maxResults: 3,
+        maxResults: count,
+        scoreThreshold: confidence,
       }),
     detect: (detector, video, ts) => detector.detectForVideo(video, ts),
   },
   {
     key: "pose",
     label: "Pose Detection",
-    create: (resolver) =>
+    confidenceLabel: "Pose detection confidence",
+    countLabel: "Max poses",
+    countMax: 4,
+    create: (resolver, { confidence, count }) =>
       PoseLandmarker.createFromOptions(resolver, {
         baseOptions: {
           modelAssetPath: `${MODEL_BASE}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`,
         },
         runningMode: "VIDEO",
-        numPoses: 1,
+        numPoses: count,
+        minPoseDetectionConfidence: confidence,
+        minPosePresenceConfidence: confidence,
+        minTrackingConfidence: confidence,
       }),
     detect: (detector, video, ts) => detector.detectForVideo(video, ts),
   },
   {
     key: "gesture",
     label: "Gesture Detection",
-    create: (resolver) =>
+    confidenceLabel: "Hand detection confidence",
+    countLabel: "Max hands",
+    countMax: 4,
+    create: (resolver, { confidence, count }) =>
       GestureRecognizer.createFromOptions(resolver, {
         baseOptions: {
           modelAssetPath: `${MODEL_BASE}/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task`,
         },
         runningMode: "VIDEO",
-        numHands: 1,
+        numHands: count,
+        minHandDetectionConfidence: confidence,
+        minHandPresenceConfidence: confidence,
+        minTrackingConfidence: confidence,
+        cannedGesturesClassifierOptions: { scoreThreshold: confidence },
       }),
     detect: (detector, video, ts) => detector.recognizeForVideo(video, ts),
   },
@@ -72,10 +103,13 @@ export const MediaPipeDemo = () => {
   const [resolver, setResolver] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
   const videoRef = useRef(null);
   const detectorRef = useRef(null);
   const lastTsRef = useRef(0);
+
+  const activeConfig = MODES.find((m) => m.key === mode) ?? MODES[0];
 
   useEffect(() => {
     let cancelled = false;
@@ -101,12 +135,13 @@ export const MediaPipeDemo = () => {
 
     let cancelled = false;
     const config = MODES.find((m) => m.key === mode) ?? MODES[0];
+    const options = settings[mode];
 
     const setup = async () => {
       setIsLoading(true);
       setResults(null);
       try {
-        const detector = await config.create(resolver);
+        const detector = await config.create(resolver, options);
         if (cancelled) {
           detector.close();
           return;
@@ -124,7 +159,7 @@ export const MediaPipeDemo = () => {
       detectorRef.current?.detector?.close();
       detectorRef.current = null;
     };
-  }, [mode, resolver]);
+  }, [mode, resolver, settings]);
 
   const handleFrame = useCallback((video) => {
     const { detector, detect } = detectorRef.current ?? {};
@@ -162,6 +197,14 @@ export const MediaPipeDemo = () => {
           </button>
         ))}
       </div>
+
+      <SettingsPanel
+        mode={activeConfig}
+        settings={settings[mode]}
+        onSettingsChange={(next) =>
+          setSettings((prev) => ({ ...prev, [mode]: next }))
+        }
+      />
 
       {isLoading && <p style={{ textAlign: "center", color: "#888" }}>Loading models...</p>}
 

@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FaceLandmarker } from '@mediapipe/tasks-vision'
 import { MediaPipeDemo } from './MediaPipeDemo.jsx'
 
 const drawingUtilsInstances = vi.hoisted(() => [])
@@ -175,5 +176,43 @@ describe('MediaPipeDemo', () => {
     expect(screen.getByRole('button', { name: 'Facial Recognition' })).not.toHaveStyle(
       'border-color: rgb(24, 144, 255)'
     )
+  })
+
+  it('recreates the detector with the new confidence threshold', async () => {
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('camera-video')
+
+    const slider = screen.getByRole('slider', { name: 'Face detection confidence' })
+    expect(screen.getByTestId('confidence-value')).toHaveTextContent('50%')
+
+    fireEvent.change(slider, { target: { value: '0.8' } })
+    fireEvent.pointerUp(slider)
+
+    expect(screen.getByTestId('confidence-value')).toHaveTextContent('80%')
+
+    await waitFor(() => {
+      expect(FaceLandmarker.createFromOptions.mock.calls.at(-1)[1]).toMatchObject({
+        minFaceDetectionConfidence: 0.8,
+      })
+    })
+  })
+
+  it('recreates the detector with the new max detections', async () => {
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('camera-video')
+
+    const slider = screen.getByRole('slider', { name: 'Max faces' })
+    fireEvent.change(slider, { target: { value: '3' } })
+    fireEvent.pointerUp(slider)
+
+    expect(screen.getByTestId('count-value')).toHaveTextContent('3')
+
+    await waitFor(() => {
+      expect(FaceLandmarker.createFromOptions.mock.calls.at(-1)[1]).toMatchObject({
+        numFaces: 3,
+      })
+    })
   })
 })
