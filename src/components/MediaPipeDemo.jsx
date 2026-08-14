@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CameraFeed } from "./CameraFeed";
+import { VideoFeed } from "./VideoFeed";
 import { OverlayCanvas } from "./OverlayCanvas";
 import { SettingsPanel } from "./SettingsPanel";
 import {
@@ -100,6 +100,8 @@ const MODES = [
 
 export const MediaPipeDemo = () => {
   const [mode, setMode] = useState("face");
+  const [source, setSource] = useState("camera");
+  const [videoFile, setVideoFile] = useState(null);
   const [resolver, setResolver] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState(null);
@@ -220,14 +222,96 @@ export const MediaPipeDemo = () => {
               setSettings((prev) => ({ ...prev, [mode]: next }))
             }
           />
+
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+              padding: "16px",
+              border: "1px solid #d9d9d9",
+              borderRadius: "8px",
+              background: "#fafafa",
+            }}
+          >
+            <strong style={{ marginBottom: "4px" }}>Video Source</strong>
+            <div style={{ display: "flex", gap: "8px" }}>
+              {[
+                { key: "camera", label: "Live Camera" },
+                { key: "file", label: "Upload Video" },
+              ].map((s) => (
+                <button
+                  key={s.key}
+                  onClick={() => setSource(s.key)}
+                  style={{
+                    flex: 1,
+                    padding: "10px 14px",
+                    border: "1px solid " + (source === s.key ? "#1890ff" : "#d9d9d9"),
+                    borderRadius: "6px",
+                    background: source === s.key ? "#1890ff" : "#fff",
+                    color: source === s.key ? "#fff" : "#1890ff",
+                    cursor: "pointer",
+                    fontSize: "14px",
+                  }}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {source === "file" && (
+              <label
+                style={{
+                  display: "block",
+                  fontSize: "13px",
+                  color: "#888",
+                  marginTop: "4px",
+                }}
+              >
+                Choose a video file
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                  style={{ display: "block", marginTop: "6px", fontSize: "12px" }}
+                />
+              </label>
+            )}
+
+            {source === "file" && videoFile && (
+              <div style={{ fontSize: "12px", color: "#555", wordBreak: "break-all" }}>
+                {videoFile.name}
+              </div>
+            )}
+          </div>
         </aside>
 
         <main style={{ flex: "1 1 480px", minWidth: "300px", display: "flex", flexDirection: "column", gap: "16px" }}>
           {isLoading && <p style={{ textAlign: "center", color: "#888" }}>Loading models...</p>}
 
-          {resolver && (
+          {source === "file" && !videoFile && (
+            <div
+              style={{
+                width: "100%",
+                maxWidth: "640px",
+                margin: "0 auto",
+                aspectRatio: "16 / 9",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                border: "1px dashed #d9d9d9",
+                borderRadius: "8px",
+                color: "#888",
+                fontSize: "14px",
+              }}
+            >
+              Choose a video file from the sidebar to analyze
+            </div>
+          )}
+
+          {(source === "camera" || videoFile) && resolver && (
             <div style={{ position: "relative", width: "100%", maxWidth: "640px", margin: "0 auto" }}>
-              <CameraFeed ref={videoRef} onFrame={handleFrame} />
+              <VideoFeed ref={videoRef} source={source} file={videoFile} onFrame={handleFrame} />
               <OverlayCanvas videoRef={videoRef} mode={mode} results={results} />
             </div>
           )}

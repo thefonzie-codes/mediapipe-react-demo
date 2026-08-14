@@ -102,7 +102,7 @@ describe('MediaPipeDemo', () => {
 
     expect(screen.getByText('Loading models...')).toBeInTheDocument()
 
-    const video = await screen.findByTestId('camera-video')
+    const video = await screen.findByTestId('video-feed')
     expect(video).toBeInTheDocument()
 
     await waitFor(() => {
@@ -113,14 +113,14 @@ describe('MediaPipeDemo', () => {
   it('renders the overlay canvas on top of the camera feed', async () => {
     render(<MediaPipeDemo />)
 
-    await screen.findByTestId('camera-video')
+    await screen.findByTestId('video-feed')
     expect(await screen.findByTestId('overlay-canvas')).toBeInTheDocument()
   })
 
   it('displays detection results once frames are processed', async () => {
     render(<MediaPipeDemo />)
 
-    await screen.findByTestId('camera-video')
+    await screen.findByTestId('video-feed')
 
     expect(await screen.findByText(/detections/)).toBeInTheDocument()
   })
@@ -129,7 +129,7 @@ describe('MediaPipeDemo', () => {
     const user = userEvent.setup()
     render(<MediaPipeDemo />)
 
-    await screen.findByTestId('camera-video')
+    await screen.findByTestId('video-feed')
     expect(await screen.findByText(/detections/)).toBeInTheDocument()
 
     const minimize = screen.getByRole('button', { name: 'Minimize' })
@@ -185,7 +185,7 @@ describe('MediaPipeDemo', () => {
     const user = userEvent.setup()
     render(<MediaPipeDemo />)
 
-    await screen.findByTestId('camera-video')
+    await screen.findByTestId('video-feed')
 
     const objectButton = screen.getByRole('button', { name: 'Object Detection' })
     await user.click(objectButton)
@@ -199,7 +199,7 @@ describe('MediaPipeDemo', () => {
   it('recreates the detector with the new confidence threshold', async () => {
     render(<MediaPipeDemo />)
 
-    await screen.findByTestId('camera-video')
+    await screen.findByTestId('video-feed')
 
     const slider = screen.getByRole('slider', { name: 'Face detection confidence' })
     expect(screen.getByTestId('confidence-value')).toHaveTextContent('50%')
@@ -219,7 +219,7 @@ describe('MediaPipeDemo', () => {
   it('recreates the detector with the new max detections', async () => {
     render(<MediaPipeDemo />)
 
-    await screen.findByTestId('camera-video')
+    await screen.findByTestId('video-feed')
 
     const slider = screen.getByRole('slider', { name: 'Max faces' })
     fireEvent.change(slider, { target: { value: '3' } })
@@ -232,5 +232,26 @@ describe('MediaPipeDemo', () => {
         numFaces: 3,
       })
     })
+  })
+
+  it('analyzes an uploaded video file', async () => {
+    const user = userEvent.setup()
+    render(<MediaPipeDemo />)
+
+    await screen.findByTestId('video-feed')
+
+    await user.click(screen.getByRole('button', { name: 'Upload Video' }))
+
+    const file = new File(['dummy'], 'sample.mp4', { type: 'video/mp4' })
+    await user.upload(screen.getByLabelText('Choose a video file'), file)
+
+    const video = screen.getByTestId('video-feed')
+    await waitFor(() => {
+      expect(video.src).toContain('blob:mock')
+    })
+
+    fireEvent.loadedData(video)
+
+    expect(await screen.findByText(/detections/)).toBeInTheDocument()
   })
 })

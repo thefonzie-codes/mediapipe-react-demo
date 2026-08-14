@@ -12,3 +12,8 @@ Object.defineProperty(navigator, 'mediaDevices', {
 
 globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16)
 globalThis.cancelAnimationFrame = (id) => clearTimeout(id)
+
+URL.createObjectURL = vi.fn(() => 'blob:mock-video')
+URL.revokeObjectURL = vi.fn()
+
+HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve())
